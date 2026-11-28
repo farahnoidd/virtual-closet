@@ -1,0 +1,36 @@
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  nama VARCHAR(100) NOT NULL,
+  email VARCHAR(100) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE items (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  image_url VARCHAR(255),
+  category VARCHAR(50) NOT NULL,
+  nama_item VARCHAR(100) NOT NULL,
+  warna VARCHAR(50)
+);
+
+CREATE TABLE outfits (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  nama_outfit VARCHAR(100) NOT NULL,
+  thumbnail_url VARCHAR(255),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE outfit_items (
+  id SERIAL PRIMARY KEY,
+  outfit_id INT NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+  item_id INT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  posisi_x REAL NOT NULL,
+  posisi_y REAL NOT NULL,
+  scale REAL NOT NULL,
+  flipped BOOLEAN NOT NULL DEFAULT FALSE,
+  layer INT NOT NULL
+);
+
+CREATE INDEX idx_items_user_cat ON items(user_id, category);

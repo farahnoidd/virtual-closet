@@ -1,4 +1,16 @@
+# rahasia
+.env
+
+# Python
 .venv/
 __pycache__/
-.env
 *.py[cod]
+
+# Frontend
+node_modules/
+
+# Java
+target/
+
+# log
+*.log

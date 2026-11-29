@@ -1,4 +1,6 @@
+import os
 from fastapi import FastAPI, HTTPException, Depends, status
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import (
     fake_users_db,
@@ -13,6 +15,13 @@ app = FastAPI(
     title="Virtual Closet API",
     description="Backend API untuk Virtual Closet",
     version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[os.getenv("FRONTEND_URL", "http://localhost:5500")],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

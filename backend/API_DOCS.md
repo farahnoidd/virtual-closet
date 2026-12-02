@@ -284,36 +284,43 @@ Authorization: Bearer <token>
 
 ## Setup
 
-1. Install dependencies:
+1. Navigate to backend folder:
 ```bash
-pip install fastapi uvicorn sqlalchemy asyncpg psycopg2-binary cloudinary python-multipart pydantic[email] pwdlib pyjwt python-dotenv
+cd backend
 ```
 
-2. Configure `.env`:
-```
-DATABASE_URL=postgresql+asyncpg://user:password@localhost/virtual_closet
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
+2. Install dependencies:
+```bash
+pip install -r requirements.txt
 ```
 
-3. Create database tables:
-```python
-# create_tables.py
-import asyncio
-from app.database import engine, Base
-from app.models import User, Item, Outfit, OutfitItem
+3. Configure `.env`:
+```
+JWT_SECRET_KEY="your_secret_key"
+JWT_ALGORITHM="HS256"
+JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
 
-async def create_tables():
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+DATABASE_URL="postgresql+asyncpg://user:password@host/database?ssl=require"
 
-asyncio.run(create_tables())
+CLOUDINARY_CLOUD_NAME="your_cloud_name"
+CLOUDINARY_API_KEY="your_api_key"
+CLOUDINARY_API_SECRET="your_api_secret"
 ```
 
-4. Run server:
+4. Create database tables:
+```bash
+python create_tables.py
+```
+
+5. Run server:
 ```bash
 uvicorn app.main:app --reload
 ```
 
-5. Access docs: http://127.0.0.1:8000/docs
+6. Access docs: http://127.0.0.1:8000/docs
+
+## Deployment (Vercel)
+
+1. Set **Root Directory** to `backend`
+2. Add environment variables in Vercel dashboard
+3. Deploy

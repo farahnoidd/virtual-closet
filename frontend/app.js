@@ -32,19 +32,60 @@ const DEFAULT_ITEMS = [
   ['Kaos putih', 'Atasan', 4]
 ].map((a, i) => ({ id: i + 1, n: a[0], c: a[1], k: a[2], img: '' }));
 
-let items = ld('vc_i', DEFAULT_ITEMS),
-    outfits = ld('vc_o', []),
-    cv = ld('vc_cv', []),
-    sel = -1,
-    scr = document.body.dataset.s,
+let scr = document.body.dataset.s,
     mode = document.body.dataset.m || 'login',
     fc = 'Semua',
     fk = -1,
     q = '',
+    sel = -1,
     toastT,
     userProfile = ld('vc_user', null);
 
-const save = () => { sv('vc_i', items); sv('vc_o', outfits); };
+function getUserTag() {
+  const raw =
+    userProfile?.email ||
+    userProfile?.username ||
+    ld('vc_user', null)?.email ||
+    'guest';
+  return String(raw).trim().toLowerCase().replace(/[^a-z0-9._-]/g, '_') || 'guest';
+}
+
+const uKey = base => `${base}_${getUserTag()}`;
+
+let items = [];
+let outfits = [];
+let cv = [];
+
+function loadUserData() {
+  const tag = getUserTag();
+  const iKey = `vc_i_${tag}`;
+  const oKey = `vc_o_${tag}`;
+  const cKey = `vc_cv_${tag}`;
+
+  // Jika belum ada data per-akun dan masih ada data lama global, pindahkan sekali ke akun aktif
+  if (tag !== 'guest' && localStorage.getItem(iKey) === null && localStorage.getItem('vc_i') !== null) {
+    localStorage.setItem(iKey, localStorage.getItem('vc_i'));
+    localStorage.removeItem('vc_i');
+  }
+  if (tag !== 'guest' && localStorage.getItem(oKey) === null && localStorage.getItem('vc_o') !== null) {
+    localStorage.setItem(oKey, localStorage.getItem('vc_o'));
+    localStorage.removeItem('vc_o');
+  }
+
+  items = ld(iKey, DEFAULT_ITEMS);
+  outfits = ld(oKey, []);
+  cv = ld(cKey, []);
+  sel = -1;
+}
+
+loadUserData();
+
+const save = () => {
+  sv(uKey('vc_i'), items);
+  sv(uKey('vc_o'), outfits);
+};
+const pcv = () => sv(uKey('vc_cv'), cv);
+
 const it = id => items.find(x => x.id == id) || { c: 'Atasan', k: 0, n: '?', img: '' };
 const toast = m => {
   clearTimeout(toastT);
@@ -63,7 +104,6 @@ const PG = {
   profil: 'profil.html'
 };
 const go = s => { location.href = PG[s]; };
-const pcv = () => sv('vc_cv', cv);
 const goT = (s, m) => { try { sessionStorage.vcT = m; } catch (e) {} go(s); };
 
 // --- STATE & PROTECTED ROUTE (Tugas No. 32 & 47) ---
@@ -71,6 +111,7 @@ const getToken = () => localStorage.getItem('vc_token') || '';
 function logout() {
   localStorage.removeItem('vc_token');
   localStorage.removeItem('vc_user');
+  userProfile = null;
   goT('auth', 'Berhasil keluar dari akun');
 }
 function checkAuthGuard() {
@@ -219,10 +260,11 @@ async function auth(e) {
       body: JSON.stringify({ email, password })
     });
     localStorage.setItem('vc_token', loginRes.access_token);
-    sv('vc_user', { email, nama });
+    userProfile = { email, nama };
+    sv('vc_user', userProfile);
+    loadUserData();
     goT('lemari', mode == 'register' ? 'Akun berhasil dibuat!' : 'Selamat datang kembali!');
   } catch (err) {
-    // Jika server backend belum menyala (Failed to fetch), beri pesan jelas atau mode offline dev
     if (err.message.includes('Failed to fetch')) {
       msg.textContent = 'Server backend (127.0.0.1:8000) belum aktif. Jalankan uvicorn dulu.';
     } else {
@@ -289,6 +331,7 @@ async function loadProfilData() {
     const updated = { ...(userProfile || {}), email: me.email, nama: userProfile?.nama || me.email.split('@')[0] };
     userProfile = updated;
     sv('vc_user', updated);
+    loadUserData();
     if ($('#pf-email')) $('#pf-email').textContent = me.email;
     if (st) st.textContent = 'Terhubung ke API FastAPI (/auth/me)';
   } catch (err) {
@@ -510,7 +553,7 @@ function outfit() {
 }
 function vo(id) {
   const o = outfits.find(x => x.id == id);
-  dlg(`<div class="thumb" style="max-width:360px;margin:auto;width:100%">${stH(o.c)}</div><h3>${o.n}</h3><p style="color:var(--t2)">${o.d}</p><div class="row">${o.c.map(c => `<span class="chip">${it(c.id).n}</span>`).join('')}</div><div class="row"><button class="btn" onclick="cv=JSON.parse(JSON.stringify(outfits.find(x=>x.id==${id}).c));sv('vc_cv',cv);cl();go('canvas')">Edit di Canvas</button><button class="btn o" onclick="rn(${id})">Ubah Nama</button><button class="btn o" onclick="outfits=outfits.filter(x=>x.id!=${id});save();cl();render();toast('Outfit dihapus')">Hapus</button></div>`);
+  dlg(`<div class="thumb" style="max-width:360px;margin:auto;width:100%">${stH(o.c)}</div><h3>${o.n}</h3><p style="color:var(--t2)">${o.d}</p><div class="row">${o.c.map(c => `<span class="chip">${it(c.id).n}</span>`).join('')}</div><div class="row"><button class="btn" onclick="cv=JSON.parse(JSON.stringify(outfits.find(x=>x.id==${id}).c));pcv();cl();go('canvas')">Edit di Canvas</button><button class="btn o" onclick="rn(${id})">Ubah Nama</button><button class="btn o" onclick="outfits=outfits.filter(x=>x.id!=${id});save();cl();render();toast('Outfit dihapus')">Hapus</button></div>`);
 }
 function rn(id) {
   const o = outfits.find(x => x.id == id), n = prompt('Nama outfit', o.n);

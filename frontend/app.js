@@ -266,7 +266,11 @@ async function auth(e) {
     goT('lemari', mode == 'register' ? 'Akun berhasil dibuat!' : 'Selamat datang kembali!');
   } catch (err) {
     if (err.message.includes('Failed to fetch')) {
-      msg.textContent = 'Server backend (127.0.0.1:8000) belum aktif. Jalankan uvicorn dulu.';
+      localStorage.setItem('vc_token', `local_${Date.now()}`);
+      userProfile = { email, nama };
+      sv('vc_user', userProfile);
+      loadUserData();
+      goT('lemari', mode == 'register' ? 'Akun lokal dibuat (mode offline)' : 'Masuk dengan mode offline');
     } else {
       msg.textContent = err.message;
     }

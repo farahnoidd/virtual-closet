@@ -1,6 +1,7 @@
 import os
 from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
+from app import images
 
 from app.auth import (
     fake_users_db,
@@ -16,6 +17,8 @@ app = FastAPI(
     description="Backend API untuk Virtual Closet",
     version="1.0.0",
 )
+
+app.include_router(images.router)
 
 app.add_middleware(
     CORSMiddleware,

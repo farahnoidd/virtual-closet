@@ -18,8 +18,20 @@ const P = {
 };
 
 const svg = (c, col) => `<svg viewBox="0 0 100 100" style="color:${col};fill:${col};stroke:#0003;stroke-width:1.2" role="img">${P[c]}</svg>`;
-const ld = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
-const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const ld = (k, d) => {
+  try {
+    return JSON.parse(localStorage.getItem(k)) ?? d;
+  } catch (_e) {
+    return d;
+  }
+};
+const sv = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch (_e) {
+    return undefined;
+  }
+};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
 const DEFAULT_ITEMS = [
@@ -104,7 +116,14 @@ const PG = {
   profil: 'profil.html'
 };
 const go = s => { location.href = PG[s]; };
-const goT = (s, m) => { try { sessionStorage.vcT = m; } catch (e) {} go(s); };
+const goT = (s, m) => {
+  try {
+    sessionStorage.vcT = m;
+  } catch (_e) {
+    return go(s);
+  }
+  go(s);
+};
 
 const getToken = () => localStorage.getItem('vc_token') || '';
 function logout() {
@@ -340,7 +359,7 @@ async function loadProfilData() {
     loadUserData();
     if ($('#pf-email')) $('#pf-email').textContent = me.email;
     if (st) st.textContent = 'Terhubung ke API FastAPI (/auth/me)';
-  } catch (err) {
+  } catch (_err) {
     if (st) st.textContent = 'Sesi lokal aktif (API offline / token kedaluwarsa)';
   }
 }
@@ -387,11 +406,15 @@ const lgH = l => l.length
       <button class="btn" onclick="go('tambah')">Tambah Item</button>
     </div>`;
 
-const lg = () => $('#lg').innerHTML = lgH(items.filter(x =>
-  (fc == 'Semua' || x.c == fc) &&
-  (fk < 0 || x.k == fk) &&
-  x.n.toLowerCase().includes(q.toLowerCase())
-));
+const lg = () => {
+  const el = $('#lg');
+  if (!el) return;
+  el.innerHTML = lgH(items.filter(x =>
+    (fc == 'Semua' || x.c == fc) &&
+    (fk < 0 || x.k == fk) &&
+    x.n.toLowerCase().includes(q.toLowerCase())
+  ));
+};
 
 const dlg = h => {
   $('#dl')?.remove();
@@ -450,7 +473,8 @@ function stepH() {
       <p class="msg" role="alert">${esc(fl.err)}</p>
       <div class="row"><button class="btn" onclick="fin()">Simpan ke Lemari</button><button class="btn o" onclick="go('lemari')">Batal</button></div>`;
   }
-  $('#fw').innerHTML = h;
+  const fw = $('#fw');
+  if (fw) fw.innerHTML = h;
 }
 
 function pick(f) {
@@ -542,7 +566,9 @@ async function syncCanvasBackend() {
       render();
       if ($('#on')) $('#on').value = n;
     }
-  } catch (e) {}
+  } catch (_e) {
+    return undefined;
+  }
 }
 
 async function syncOutfitsBackend() {
@@ -560,7 +586,9 @@ async function syncOutfitsBackend() {
         if (a) a.innerHTML = nav() + `<main class="wrap">${outfit()}</main>`;
       }
     }
-  } catch (e) {}
+  } catch (_e) {
+    return undefined;
+  }
 }
 
 function cvSnap() {
@@ -738,7 +766,8 @@ async function saveO() {
       });
       if (created?.id) savedId = created.id;
     }
-  } catch (e) {
+  } catch (_e) {
+    savedId = Date.now();
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Simpan Outfit'; }
   }
@@ -786,6 +815,13 @@ function style() {
 
 if (checkAuthGuard()) {
   render();
-  try { if (sessionStorage.vcT) { toast(sessionStorage.vcT); sessionStorage.vcT = ''; } } catch (e) {}
+  try {
+    if (sessionStorage.vcT) {
+      toast(sessionStorage.vcT);
+      sessionStorage.vcT = '';
+    }
+  } catch (_e) {
+    toast('');
+  }
   if (scr == 'tambah') addFlow();
 }

@@ -18,8 +18,9 @@ const P = {
 };
 
 const svg = (c, col) => `<svg viewBox="0 0 100 100" style="color:${col};fill:${col};stroke:#0003;stroke-width:1.2" role="img">${P[c]}</svg>`;
-const ld = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const ld = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
 const DEFAULT_ITEMS = [
   ['Kemeja linen', 'Atasan', 0],
@@ -62,7 +63,6 @@ function loadUserData() {
   const oKey = `vc_o_${tag}`;
   const cKey = `vc_cv_${tag}`;
 
-  // Jika belum ada data per-akun dan masih ada data lama global, pindahkan sekali ke akun aktif
   if (tag !== 'guest' && localStorage.getItem(iKey) === null && localStorage.getItem('vc_i') !== null) {
     localStorage.setItem(iKey, localStorage.getItem('vc_i'));
     localStorage.removeItem('vc_i');
@@ -90,7 +90,7 @@ const it = id => items.find(x => x.id == id) || { c: 'Atasan', k: 0, n: '?', img
 const toast = m => {
   clearTimeout(toastT);
   document.querySelector('.toast')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${m}</div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${esc(m)}</div>`);
   toastT = setTimeout(() => document.querySelector('.toast')?.remove(), 2400);
 };
 
@@ -106,7 +106,6 @@ const PG = {
 const go = s => { location.href = PG[s]; };
 const goT = (s, m) => { try { sessionStorage.vcT = m; } catch (e) {} go(s); };
 
-// --- STATE & PROTECTED ROUTE (Tugas No. 32 & 47) ---
 const getToken = () => localStorage.getItem('vc_token') || '';
 function logout() {
   localStorage.removeItem('vc_token');
@@ -143,7 +142,6 @@ async function apiFetch(path, options = {}) {
   return data;
 }
 
-// --- KOMPONEN UI & NAVIGASI (Tugas No. 31) ---
 const NAV = [
   ['lemari', 'Lemari'],
   ['canvas', 'Mix & Match'],
@@ -166,7 +164,7 @@ const nav = () => `
 const card = i => {
   const x = i.c ? i : it(i);
   if (x.img) {
-    return `<div class="tile" style="padding:8%"><img src="${x.img}" alt="${x.n}" style="width:100%;height:100%;object-fit:contain;border-radius:8px"></div>`;
+    return `<div class="tile" style="padding:8%"><img src="${x.img}" alt="${esc(x.n)}" style="width:100%;height:100%;object-fit:contain;border-radius:8px"></div>`;
   }
   return `<div class="tile">${svg(x.c, COL[x.k][1])}</div>`;
 };
@@ -182,12 +180,17 @@ function render() {
     a.innerHTML = authH();
   } else {
     a.innerHTML = nav() + `<main class="wrap">${{ lemari, canvas, outfit, style, tambah, profil }[scr]()}</main>`;
-    if (scr == 'canvas') bindCv();
+    if (scr == 'canvas') {
+      bindCv();
+      syncCanvasBackend();
+    }
+    if (scr == 'outfit') {
+      syncOutfitsBackend();
+    }
     if (scr == 'profil') loadProfilData();
   }
 }
 
-// --- AUTENTIKASI TERHUBUNG KE FASTAPI (Tugas No. 99 & 100) ---
 function authH() {
   const r = mode == 'register';
   return `
@@ -281,7 +284,6 @@ async function auth(e) {
   return false;
 }
 
-// --- HALAMAN PROFIL PENGGUNA (Tugas No. 48) ---
 function profil() {
   const u = userProfile || { nama: 'Pengguna', email: '-' };
   const byCat = CATS.map(c => ({
@@ -297,11 +299,11 @@ function profil() {
       </div>
       <div class="card" style="padding:24px;display:flex;gap:18px;align-items:center;flex-wrap:wrap">
         <div style="width:68px;height:68px;border-radius:50%;background:var(--ol);color:#fff;display:grid;place-items:center;font-size:26px;font-family:'Cormorant Garamond',serif">
-          ${(u.nama || u.email || 'U')[0].toUpperCase()}
+          ${esc((u.nama || u.email || 'U')[0].toUpperCase())}
         </div>
         <div style="flex:1;min-width:200px">
-          <h3 id="pf-name">${u.nama || 'Pengguna Virtual Closet'}</h3>
-          <p id="pf-email" style="color:var(--t2)">${u.email}</p>
+          <h3 id="pf-name">${esc(u.nama || 'Pengguna Virtual Closet')}</h3>
+          <p id="pf-email" style="color:var(--t2)">${esc(u.email)}</p>
           <small id="pf-status" style="color:var(--ol)">Memeriksa sesi server...</small>
         </div>
       </div>
@@ -316,7 +318,7 @@ function profil() {
         </div>
         <div class="card" style="padding:18px">
           <small style="color:var(--t2)">Kategori Terbanyak</small>
-          <h3 style="margin-top:8px">${byCat.sort((a, b) => b.count - a.count)[0]?.cat || '-'}</h3>
+          <h3 style="margin-top:8px">${esc(byCat.sort((a, b) => b.count - a.count)[0]?.cat || '-')}</h3>
         </div>
       </div>
       <div class="card" style="padding:20px">
@@ -343,7 +345,6 @@ async function loadProfilData() {
   }
 }
 
-// --- HALAMAN GALERI LEMARI (Tugas No. 74 & 86) ---
 function lemari() {
   const l = items.filter(x =>
     (fc == 'Semua' || x.c == fc) &&
@@ -355,7 +356,7 @@ function lemari() {
       <h2>Lemari kamu</h2>
       <button class="btn" onclick="go('tambah')">Tambah Item</button>
     </div>
-    <input placeholder="Cari item…" value="${q}" oninput="q=this.value;lg()" aria-label="Cari item" style="max-width:360px;margin-bottom:12px">
+    <input placeholder="Cari item…" value="${esc(q)}" oninput="q=this.value;lg()" aria-label="Cari item" style="max-width:360px;margin-bottom:12px">
     <div class="row" style="margin-bottom:10px">
       ${['Semua', ...CATS].map(c => `<button class="chip ${fc == c ? 'on' : ''}" onclick="fc='${c}';render()">${c}</button>`).join('')}
     </div>
@@ -376,8 +377,8 @@ const lgH = l => l.length
           <button onclick="edit(${x.id})">Edit</button>
           <button onclick="del(${x.id})">Hapus</button>
         </div>
-        <b>${x.n}</b>
-        <small><span class="dot" style="background:${COL[x.k][1]}"></span>${x.c} · ${COL[x.k][0]}</small>
+        <b>${esc(x.n)}</b>
+        <small><span class="dot" style="background:${COL[x.k][1]}"></span>${esc(x.c)} · ${esc(COL[x.k][0])}</small>
       </article>`).join('')}</div>`
   : `<div class="card" style="padding:48px;text-align:center">
       <div style="width:90px;margin:auto">${svg('Atasan', '#D9D2C6')}</div>
@@ -399,7 +400,7 @@ const dlg = h => {
 const cl = () => $('#dl')?.remove();
 const view = id => {
   const x = it(id);
-  dlg(`<div style="width:200px;margin:auto">${card(x)}</div><h3>${x.n}</h3><p style="color:var(--t2)">${x.c} · ${COL[x.k][0]}</p><button class="btn o" onclick="cl()">Tutup</button>`);
+  dlg(`<div style="width:200px;margin:auto">${card(x)}</div><h3>${esc(x.n)}</h3><p style="color:var(--t2)">${esc(x.c)} · ${esc(COL[x.k][0])}</p><button class="btn o" onclick="cl()">Tutup</button>`);
 };
 const edit = id => {
   const x = it(id);
@@ -413,7 +414,6 @@ const del = id => {
   toast('Item dihapus');
 };
 
-// --- HALAMAN UPLOAD ITEM + PREVIEW FOTO ASLI (Tugas No. 61 & 62) ---
 let fl = {};
 function addFlow() { fl = { s: 1, src: null, file: null, n: '', c: 'Atasan', k: 0, err: '' }; stepH(); }
 function stepH() {
@@ -429,7 +429,7 @@ function stepH() {
           <button class="btn o sm" onclick="fl.src='demo';proc()">Pakai contoh</button>
         </div>
       </div>
-      <p class="msg" role="alert">${fl.err}</p>
+      <p class="msg" role="alert">${esc(fl.err)}</p>
       <button class="btn o" onclick="go('lemari')">Batal</button>`;
   }
   if (s == 2) {
@@ -444,10 +444,10 @@ function stepH() {
         <div style="flex:1"><small>Asli</small><div class="tile" style="background:#d8d2c8">${fl.src != 'demo' ? `<img src="${fl.src}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">` : svg(fl.c, '#8a8276')}</div></div>
         <div style="flex:1"><small>Hasil di Lemari</small><div class="tile">${previewImg}</div></div>
       </div>
-      <label>Nama item<input id="fn" value="${fl.n}" placeholder="mis. Kemeja linen"></label>
+      <label>Nama item<input id="fn" value="${esc(fl.n)}" placeholder="mis. Kemeja linen"></label>
       <div class="row">${CATS.map(c => `<button class="chip ${fl.c == c ? 'on' : ''}" onclick="fl.n=$('#fn').value;fl.c='${c}';stepH()">${c}</button>`).join('')}</div>
       <div class="row">${COL.map((c, i) => `<button class="sw ${fl.k == i ? 'on' : ''}" style="background:${c[1]};${fl.k == i ? 'outline:2px solid var(--ol)' : ''}" title="${c[0]}" aria-label="${c[0]}" onclick="fl.n=$('#fn').value;fl.k=${i};stepH()"></button>`).join('')}</div>
-      <p class="msg" role="alert">${fl.err}</p>
+      <p class="msg" role="alert">${esc(fl.err)}</p>
       <div class="row"><button class="btn" onclick="fin()">Simpan ke Lemari</button><button class="btn o" onclick="go('lemari')">Batal</button></div>`;
   }
   $('#fw').innerHTML = h;
@@ -496,73 +496,285 @@ function fin() {
   goT('lemari', 'Item tersimpan di lemari');
 }
 
-// --- BAGIAN CANVAS & OUTFIT (Frontend Dev 2) ---
+let lc = 'Atasan';
+let cvUndo = [];
+let cvRedo = [];
+
+function normalizeItemRecord(raw, idx) {
+  const cat = CATS.includes(raw.c) ? raw.c : (CATS.includes(raw.category) ? raw.category : 'Atasan');
+  const colIdx = Number.isInteger(raw.k) && COL[raw.k] ? raw.k : 0;
+  return {
+    id: raw.id ?? idx + 1,
+    n: raw.n || raw.name || `Item ${idx + 1}`,
+    c: cat,
+    k: colIdx,
+    img: raw.img || raw.image_url || raw.image || ''
+  };
+}
+
+function normalizeOutfitRecord(raw, idx) {
+  const rawItems = Array.isArray(raw.c) ? raw.c : (Array.isArray(raw.items) ? raw.items : []);
+  const sorted = [...rawItems].sort((a, b) => (a.z_index ?? 0) - (b.z_index ?? 0));
+  return {
+    id: raw.id ?? Date.now() + idx,
+    n: raw.n || raw.name || `Outfit ${idx + 1}`,
+    d: raw.d || raw.date || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+    c: sorted.map(item => ({
+      id: item.id ?? item.item_id,
+      x: Number(item.x ?? 30),
+      y: Number(item.y ?? 30),
+      w: Number(item.w ?? (item.scale ? item.scale * 38 : 38)),
+      r: Number(item.r ?? item.rotation ?? 0),
+      f: item.f ?? (item.flip ? 1 : 0)
+    }))
+  };
+}
+
+async function syncCanvasBackend() {
+  if (!getToken()) return;
+  try {
+    const res = await apiFetch('/items');
+    const list = Array.isArray(res) ? res : (Array.isArray(res.items) ? res.items : []);
+    if (list.length) {
+      items = list.map(normalizeItemRecord);
+      save();
+      const n = $('#on')?.value || '';
+      render();
+      if ($('#on')) $('#on').value = n;
+    }
+  } catch (e) {}
+}
+
+async function syncOutfitsBackend() {
+  if (!getToken()) return;
+  try {
+    const res = await apiFetch('/outfits');
+    const list = Array.isArray(res) ? res : (Array.isArray(res.outfits) ? res.outfits : []);
+    if (list.length) {
+      const serverOutfits = list.map(normalizeOutfitRecord);
+      const localOnly = outfits.filter(lo => !serverOutfits.some(so => so.id == lo.id || so.n === lo.n));
+      outfits = [...serverOutfits, ...localOnly];
+      save();
+      if (scr == 'outfit') {
+        const a = $('#app');
+        if (a) a.innerHTML = nav() + `<main class="wrap">${outfit()}</main>`;
+      }
+    }
+  } catch (e) {}
+}
+
+function cvSnap() {
+  cvUndo.push(JSON.stringify(cv));
+  if (cvUndo.length > 30) cvUndo.shift();
+  cvRedo = [];
+}
+
+function cvUndoAct() {
+  if (!cvUndo.length) return toast('Tidak ada aksi untuk di-undo');
+  cvRedo.push(JSON.stringify(cv));
+  cv = JSON.parse(cvUndo.pop());
+  sel = -1;
+  pcv();
+  const n = $('#on')?.value || '';
+  render();
+  if ($('#on')) $('#on').value = n;
+}
+
+function cvRedoAct() {
+  if (!cvRedo.length) return toast('Tidak ada aksi untuk di-redo');
+  cvUndo.push(JSON.stringify(cv));
+  cv = JSON.parse(cvRedo.pop());
+  sel = -1;
+  pcv();
+  const n = $('#on')?.value || '';
+  render();
+  if ($('#on')) $('#on').value = n;
+}
+
 const itemVisual = x => x.img
-  ? `<img src="${x.img}" alt="${x.n}" style="width:100%;height:100%;object-fit:contain;pointer-events:none">`
+  ? `<img src="${x.img}" alt="${esc(x.n)}" style="width:100%;height:100%;object-fit:contain;pointer-events:none">`
   : svg(x.c, COL[x.k][1]);
 
 const stH = (o, ed) => o.map((c, i) => {
   const x = it(c.id);
-  return `<div class="ci ${ed && i == sel ? 'sel' : ''}" data-i="${i}" style="left:${c.x}%;top:${c.y}%;width:${c.w}%;${c.f ? 'transform:scaleX(-1)' : ''}">${itemVisual(x)}</div>`;
+  const rot = c.r || 0;
+  const flip = c.f ? ' scaleX(-1)' : '';
+  return `<div class="ci ${ed && i == sel ? 'sel' : ''}" data-i="${i}" style="left:${c.x}%;top:${c.y}%;width:${c.w}%;z-index:${i + 1};transform:rotate(${rot}deg)${flip}">${itemVisual(x)}</div>`;
 }).join('');
 
 function canvas() {
-  return `<div class="row" style="justify-content:space-between;margin-bottom:14px"><input id="on" placeholder="Nama outfit" style="max-width:300px" aria-label="Nama outfit"><button class="btn" onclick="saveO()">Simpan Outfit</button></div>
-    <div class="cv"><aside class="card lib"><div class="row">${CATS.map(c => `<button class="chip ${lc == c ? 'on' : ''}" onclick="lc='${c}';render()">${c}</button>`).join('')}</div><div class="grid">${items.filter(x => x.c == lc).map(x => `<div class="tile" draggable="true" ondragstart="event.dataTransfer.setData('t',${x.id})" onclick="addC(${x.id})" title="${x.n}">${itemVisual(x)}</div>`).join('')}</div></aside>
-    <div><div class="stage" id="st" ondragover="event.preventDefault()" ondrop="dropC(event)">${stH(cv, 1)}</div><div class="row" style="margin-top:10px"><button class="btn o sm" onclick="tool('+')">Perbesar</button><button class="btn o sm" onclick="tool('-')">Perkecil</button><button class="btn o sm" onclick="tool('up')">Ke depan</button><button class="btn o sm" onclick="tool('dn')">Ke belakang</button><button class="btn o sm" onclick="tool('fl')">Balik</button><button class="btn o sm" onclick="tool('rm')">Hapus</button><button class="btn o sm" onclick="cv=[];sel=-1;pcv();render()">Kosongkan</button></div></div></div>`;
+  return `<div class="row" style="justify-content:space-between;margin-bottom:14px">
+      <input id="on" placeholder="Nama outfit" style="max-width:300px" aria-label="Nama outfit">
+      <button class="btn" id="btnSaveO" onclick="saveO()">Simpan Outfit</button>
+    </div>
+    <div class="cv">
+      <aside class="card lib">
+        <div class="row">${CATS.map(c => `<button class="chip ${lc == c ? 'on' : ''}" onclick="lc='${c}';render()">${c}</button>`).join('')}</div>
+        <div class="grid">${items.filter(x => x.c == lc).map(x => `<div class="tile" draggable="true" ondragstart="event.dataTransfer.setData('t',${x.id})" onclick="addC(${x.id})" title="${esc(x.n)}">${itemVisual(x)}</div>`).join('')}</div>
+      </aside>
+      <div>
+        <div class="stage" id="st" ondragover="event.preventDefault()" ondrop="dropC(event)">${stH(cv, 1)}</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn o sm" onclick="cvUndoAct()">Undo</button>
+          <button class="btn o sm" onclick="cvRedoAct()">Redo</button>
+          <button class="btn o sm" onclick="tool('+')">Perbesar</button>
+          <button class="btn o sm" onclick="tool('-')">Perkecil</button>
+          <button class="btn o sm" onclick="tool('rl')">Putar -15°</button>
+          <button class="btn o sm" onclick="tool('rr')">Putar +15°</button>
+          <button class="btn o sm" onclick="tool('up')">Ke depan</button>
+          <button class="btn o sm" onclick="tool('dn')">Ke belakang</button>
+          <button class="btn o sm" onclick="tool('fl')">Balik</button>
+          <button class="btn o sm" onclick="tool('rm')">Hapus</button>
+          <button class="btn o sm" onclick="cvSnap();cv=[];sel=-1;pcv();render()">Kosongkan</button>
+        </div>
+      </div>
+    </div>`;
 }
-let lc = 'Atasan';
-const addC = (id, x = 30, y = 30) => { cv.push({ id, x, y, w: 38, f: 0 }); sel = cv.length - 1; pcv(); render(); };
-const dropC = e => { e.preventDefault(); const r = $('#st').getBoundingClientRect(), id = e.dataTransfer.getData('t'); if (id) addC(+id, Math.max(0, (e.clientX - r.left) / r.width * 100 - 19), Math.max(0, (e.clientY - r.top) / r.height * 100 - 19)); };
+
+const addC = (id, x = 30, y = 30) => {
+  cvSnap();
+  cv.push({ id, x, y, w: 38, r: 0, f: 0 });
+  sel = cv.length - 1;
+  pcv();
+  const n = $('#on')?.value || '';
+  render();
+  if ($('#on')) $('#on').value = n;
+};
+
+const dropC = e => {
+  e.preventDefault();
+  const r = $('#st').getBoundingClientRect();
+  const id = e.dataTransfer.getData('t');
+  if (id) {
+    const nx = Math.max(-10, Math.min(75, (e.clientX - r.left) / r.width * 100 - 19));
+    const ny = Math.max(-10, Math.min(75, (e.clientY - r.top) / r.height * 100 - 19));
+    addC(+id, nx, ny);
+  }
+};
+
 function bindCv() {
   const st = $('#st');
+  if (!st) return;
   st.onpointerdown = e => {
     const t = e.target.closest('.ci');
-    if (!t) { sel = -1; return st.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); }
-    sel = +t.dataset.i;
-    st.querySelectorAll('.ci').forEach(x => x.classList.toggle('sel', x == t));
-    const c = cv[sel], r = st.getBoundingClientRect(), ox = (e.clientX - r.left) / r.width * 100 - c.x, oy = (e.clientY - r.top) / r.height * 100 - c.y;
-    const mv = ev => { c.x = (ev.clientX - r.left) / r.width * 100 - ox; c.y = (ev.clientY - r.top) / r.height * 100 - oy; t.style.left = c.x + '%'; t.style.top = c.y + '%'; };
-    const up = () => { pcv(); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+    if (!t) {
+      sel = -1;
+      return st.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
+    }
+    const idx = +t.dataset.i;
+    const n = $('#on')?.value || '';
+    if (sel !== idx) {
+      sel = idx;
+      st.querySelectorAll('.ci').forEach(x => x.classList.toggle('sel', x == t));
+      if ($('#on')) $('#on').value = n;
+    }
+    cvSnap();
+    const c = cv[sel];
+    const r = st.getBoundingClientRect();
+    const ox = (e.clientX - r.left) / r.width * 100 - c.x;
+    const oy = (e.clientY - r.top) / r.height * 100 - c.y;
+
+    const mv = ev => {
+      c.x = Math.max(-15, Math.min(80, (ev.clientX - r.left) / r.width * 100 - ox));
+      c.y = Math.max(-15, Math.min(80, (ev.clientY - r.top) / r.height * 100 - oy));
+      t.style.left = c.x + '%';
+      t.style.top = c.y + '%';
+    };
+    const up = () => {
+      pcv();
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+    };
     addEventListener('pointermove', mv);
     addEventListener('pointerup', up);
   };
 }
+
 function tool(a) {
   if (sel < 0) return toast('Pilih item di canvas dulu');
+  cvSnap();
   const c = cv[sel];
+  c.r = c.r || 0;
   if (a == '+') c.w = Math.min(90, c.w + 5);
   if (a == '-') c.w = Math.max(12, c.w - 5);
+  if (a == 'rl') c.r = (c.r - 15) % 360;
+  if (a == 'rr') c.r = (c.r + 15) % 360;
   if (a == 'fl') c.f = c.f ? 0 : 1;
   if (a == 'rm') { cv.splice(sel, 1); sel = -1; }
   if (a == 'up' && sel < cv.length - 1) { [cv[sel], cv[sel + 1]] = [cv[sel + 1], cv[sel]]; sel++; }
   if (a == 'dn' && sel > 0) { [cv[sel], cv[sel - 1]] = [cv[sel - 1], cv[sel]]; sel--; }
   pcv();
-  const n = $('#on').value;
+  const n = $('#on')?.value || '';
   render();
-  $('#on').value = n;
+  if ($('#on')) $('#on').value = n;
 }
-function saveO() {
+
+async function saveO() {
   const n = $('#on').value.trim();
+  const btn = $('#btnSaveO');
   if (!cv.length) return toast('Tambahkan minimal satu item ke canvas');
   if (!n) { $('#on').classList.add('err'); return toast('Beri nama outfit dulu'); }
-  outfits.unshift({ id: Date.now(), n, d: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), c: JSON.parse(JSON.stringify(cv)) });
-  save();
+
+  const layoutData = JSON.parse(JSON.stringify(cv));
+  let savedId = Date.now();
+
+  if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+  try {
+    if (getToken()) {
+      const created = await apiFetch('/outfits', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: n,
+          items: layoutData.map((item, idx) => ({
+            item_id: item.id,
+            x: item.x,
+            y: item.y,
+            scale: item.w / 38,
+            rotation: item.r || 0,
+            flip: Boolean(item.f),
+            z_index: idx + 1
+          }))
+        })
+      });
+      if (created?.id) savedId = created.id;
+    }
+  } catch (e) {
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Simpan Outfit'; }
+  }
+
+  outfits.unshift({
+    id: savedId,
+    n,
+    d: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+    c: layoutData
+  });
   cv = [];
+  cvUndo = [];
+  cvRedo = [];
+  sel = -1;
+  save();
   pcv();
   goT('outfit', 'Outfit tersimpan');
 }
+
 function outfit() {
-  return `<h2 style="margin-bottom:16px">Outfit saya</h2>${outfits.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${outfits.map(o => `<article class="card it" style="padding:10px;cursor:pointer" tabindex="0" onclick="vo(${o.id})" onkeydown="if(event.key=='Enter')vo(${o.id})"><div class="thumb">${stH(o.c)}</div><b>${o.n}</b><small>${o.d}</small></article>`).join('')}</div>` : `<div class="card" style="padding:48px;text-align:center"><h3>Belum ada outfit tersimpan</h3><p style="color:var(--t2);margin:6px 0 14px">Susun kombinasi pertamamu di Mix & Match.</p><button class="btn" onclick="go('canvas')">Buka Mix & Match</button></div>`}`;
+  return `<h2 style="margin-bottom:16px">Outfit saya</h2>${outfits.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${outfits.map(o => `<article class="card it" style="padding:10px;cursor:pointer" tabindex="0" onclick="vo(${o.id})" onkeydown="if(event.key=='Enter')vo(${o.id})"><div class="thumb">${stH(o.c)}</div><b>${esc(o.n)}</b><small>${esc(o.d)}</small></article>`).join('')}</div>` : `<div class="card" style="padding:48px;text-align:center"><h3>Belum ada outfit tersimpan</h3><p style="color:var(--t2);margin:6px 0 14px">Susun kombinasi pertamamu di Mix & Match.</p><button class="btn" onclick="go('canvas')">Buka Mix & Match</button></div>`}`;
 }
+
 function vo(id) {
   const o = outfits.find(x => x.id == id);
-  dlg(`<div class="thumb" style="max-width:360px;margin:auto;width:100%">${stH(o.c)}</div><h3>${o.n}</h3><p style="color:var(--t2)">${o.d}</p><div class="row">${o.c.map(c => `<span class="chip">${it(c.id).n}</span>`).join('')}</div><div class="row"><button class="btn" onclick="cv=JSON.parse(JSON.stringify(outfits.find(x=>x.id==${id}).c));pcv();cl();go('canvas')">Edit di Canvas</button><button class="btn o" onclick="rn(${id})">Ubah Nama</button><button class="btn o" onclick="outfits=outfits.filter(x=>x.id!=${id});save();cl();render();toast('Outfit dihapus')">Hapus</button></div>`);
+  if (!o) return;
+  dlg(`<div class="thumb" style="max-width:360px;margin:auto;width:100%">${stH(o.c)}</div><h3>${esc(o.n)}</h3><p style="color:var(--t2)">${esc(o.d)}</p><div class="row">${o.c.map(c => `<span class="chip">${esc(it(c.id).n)}</span>`).join('')}</div><div class="row"><button class="btn" onclick="cvSnap();cv=JSON.parse(JSON.stringify(outfits.find(x=>x.id==${id}).c));pcv();cl();go('canvas')">Edit di Canvas</button><button class="btn o" onclick="rn(${id})">Ubah Nama</button><button class="btn o" onclick="outfits=outfits.filter(x=>x.id!=${id});save();cl();render();toast('Outfit dihapus')">Hapus</button></div>`);
 }
+
 function rn(id) {
-  const o = outfits.find(x => x.id == id), n = prompt('Nama outfit', o.n);
+  const o = outfits.find(x => x.id == id);
+  if (!o) return;
+  const n = prompt('Nama outfit', o.n);
   if (n && n.trim()) { o.n = n.trim(); save(); cl(); render(); }
 }
+
 function style() {
   const sw = [['Ivory', '#FAF8F5'], ['Putih', '#FFFFFF'], ['Garis', '#E8E2DA'], ['Arang', '#2B2A28'], ['Abu hangat', '#7A746C'], ['Zaitun', '#4A5240'], ['Perunggu', '#A68A64']];
   return `<h1>Panduan gaya</h1><p style="color:var(--t2);margin:6px 0 22px">Dasar visual Virtual Closet: hangat, tenang, dan netral gender.</p>

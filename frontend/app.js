@@ -62,7 +62,6 @@ function loadUserData() {
   const oKey = `vc_o_${tag}`;
   const cKey = `vc_cv_${tag}`;
 
-  // Jika belum ada data per-akun dan masih ada data lama global, pindahkan sekali ke akun aktif
   if (tag !== 'guest' && localStorage.getItem(iKey) === null && localStorage.getItem('vc_i') !== null) {
     localStorage.setItem(iKey, localStorage.getItem('vc_i'));
     localStorage.removeItem('vc_i');
@@ -413,9 +412,13 @@ const del = id => {
   toast('Item dihapus');
 };
 
-// --- HALAMAN UPLOAD ITEM + PREVIEW FOTO ASLI (Tugas No. 61 & 62) ---
+// --- HALAMAN UPLOAD ITEM + HAPUS BACKGROUND (REMGB API) ---
 let fl = {};
-function addFlow() { fl = { s: 1, src: null, file: null, n: '', c: 'Atasan', k: 0, err: '' }; stepH(); }
+function addFlow() {
+  fl = { s: 1, src: null, cutImg: null, file: null, n: '', c: 'Atasan', k: 0, err: '', note: '' };
+  stepH();
+}
+
 function stepH() {
   const s = fl.s;
   let h;
@@ -426,24 +429,26 @@ function stepH() {
         <div class="row" style="justify-content:center">
           <label class="btn sm" style="cursor:pointer">Unggah foto<input type="file" accept="image/*" hidden onchange="pick(this.files[0])"></label>
           <label class="btn o sm" style="cursor:pointer">Ambil gambar<input type="file" accept="image/*" capture="environment" hidden onchange="pick(this.files[0])"></label>
-          <button class="btn o sm" onclick="fl.src='demo';proc()">Pakai contoh</button>
+          <button class="btn o sm" onclick="fl.src='demo';fl.cutImg=null;fl.file=null;proc()">Pakai contoh</button>
         </div>
       </div>
       <p class="msg" role="alert">${fl.err}</p>
       <button class="btn o" onclick="go('lemari')">Batal</button>`;
   }
   if (s == 2) {
-    h = `<h3>Menghapus latar belakang…</h3><div class="pg"><i id="pb"></i></div><p style="color:var(--t2)">Mohon tunggu sebentar.</p>`;
+    h = `<h3>Menghapus latar belakang…</h3><div class="pg"><i id="pb" style="width:45%"></i></div><p style="color:var(--t2)">Sedang memproses gambar di server, mohon tunggu sebentar.</p>`;
   }
   if (s == 3) {
-    const previewImg = fl.src && fl.src !== 'demo'
-      ? `<img src="${fl.src}" style="width:100%;height:100%;object-fit:contain;border-radius:8px">`
+    const finalImg = fl.cutImg || (fl.src && fl.src !== 'demo' ? fl.src : '');
+    const previewImg = finalImg
+      ? `<img src="${finalImg}" style="width:100%;height:100%;object-fit:contain;border-radius:8px">`
       : svg(fl.c, COL[fl.k][1]);
     h = `<h3>Periksa hasil</h3>
       <div class="row" style="flex-wrap:nowrap">
-        <div style="flex:1"><small>Asli</small><div class="tile" style="background:#d8d2c8">${fl.src != 'demo' ? `<img src="${fl.src}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">` : svg(fl.c, '#8a8276')}</div></div>
+        <div style="flex:1"><small>Asli</small><div class="tile" style="background:#d8d2c8">${fl.src && fl.src != 'demo' ? `<img src="${fl.src}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">` : svg(fl.c, '#8a8276')}</div></div>
         <div style="flex:1"><small>Hasil di Lemari</small><div class="tile">${previewImg}</div></div>
       </div>
+      ${fl.note ? `<p style="color:var(--t2);font-size:13px">${fl.note}</p>` : ''}
       <label>Nama item<input id="fn" value="${fl.n}" placeholder="mis. Kemeja linen"></label>
       <div class="row">${CATS.map(c => `<button class="chip ${fl.c == c ? 'on' : ''}" onclick="fl.n=$('#fn').value;fl.c='${c}';stepH()">${c}</button>`).join('')}</div>
       <div class="row">${COL.map((c, i) => `<button class="sw ${fl.k == i ? 'on' : ''}" style="background:${c[1]};${fl.k == i ? 'outline:2px solid var(--ol)' : ''}" title="${c[0]}" aria-label="${c[0]}" onclick="fl.n=$('#fn').value;fl.k=${i};stepH()"></button>`).join('')}</div>
@@ -459,28 +464,75 @@ function pick(f) {
     fl.err = 'Format tidak didukung. Pilih file gambar (JPG, PNG, atau WebP).';
     return stepH();
   }
-  if (f.size > 8e6) {
-    fl.err = 'Ukuran file melebihi 8 MB. Pilih foto yang lebih kecil.';
+  if (f.size > 10e6) {
+    fl.err = 'Ukuran file melebihi 10 MB. Pilih foto yang lebih kecil.';
     return stepH();
   }
   fl.file = f;
+  fl.cutImg = null;
+  fl.note = '';
   const r = new FileReader();
   r.onload = () => { fl.src = r.result; proc(); };
   r.readAsDataURL(f);
 }
 
-function proc() {
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function proc() {
   fl.s = 2;
   fl.err = '';
+  fl.note = '';
+  fl.cutImg = null;
   stepH();
-  let p = 0;
-  const t = setInterval(() => {
-    p += 15;
-    const b = $('#pb');
-    if (!b) return clearInterval(t);
-    b.style.width = Math.min(p, 100) + '%';
-    if (p >= 100) { clearInterval(t); fl.s = 3; stepH(); }
-  }, 160);
+
+  const b = $('#pb');
+  if (b) b.style.width = '65%';
+
+  if (!fl.file || fl.src === 'demo') {
+    if (b) b.style.width = '100%';
+    fl.note = 'Mode contoh: menampilkan ikon kategori.';
+    fl.s = 3;
+    stepH();
+    return;
+  }
+
+  try {
+    const fd = new FormData();
+    fd.append('file', fl.file);
+
+    const headers = {};
+    const token = getToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const res = await fetch(`${API_BASE}/images/remove-background`, {
+      method: 'POST',
+      headers,
+      body: fd
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || `Gagal memproses gambar (${res.status})`);
+    }
+
+    const outBlob = await res.blob();
+    fl.cutImg = await blobToDataUrl(outBlob);
+    fl.note = 'Latar belakang berhasil dihapus.';
+  } catch (err) {
+    fl.cutImg = fl.src;
+    fl.note = `Hapus background dilewati (${err.message}). Foto asli tetap dipakai.`;
+  } finally {
+    if ($('#pb')) $('#pb').style.width = '100%';
+    fl.s = 3;
+    stepH();
+  }
 }
 
 function fin() {
@@ -490,7 +542,7 @@ function fin() {
     fl.err = 'Nama item wajib diisi.';
     return stepH();
   }
-  const imgData = fl.src && fl.src !== 'demo' ? fl.src : '';
+  const imgData = fl.cutImg || (fl.src && fl.src !== 'demo' ? fl.src : '');
   items.unshift({ id: Date.now(), n, c: fl.c, k: fl.k, img: imgData });
   save();
   goT('lemari', 'Item tersimpan di lemari');

@@ -1,13 +1,13 @@
 :root{--bg:#FAF8F5;--sf:#fff;--bd:#E8E2DA;--tx:#2B2A28;--t2:#7A746C;--ol:#4A5240;--br:#A68A64;--tile:#F1EDE6}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--tx);font:15px/1.55 Inter,system-ui,sans-serif}
+body{background:var(--bg);color:var(--tx);font:15px/1.55 Inter,system-ui,sans-serif;padding-bottom:64px}
 h1,h2,h3,.logo{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;line-height:1.15}
 h1{font-size:40px}h2{font-size:30px}h3{font-size:21px}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--br);outline-offset:2px}
 .btn{background:var(--ol);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:500;transition:.15s}
-.btn:hover{background:#3a4132}.btn.o{background:none;color:var(--tx);border:1px solid var(--bd)}.btn.o:hover{border-color:var(--ol)}
+.btn:hover{background:#3a4132}.btn:disabled{opacity:.55;cursor:not-allowed}.btn.o{background:none;color:var(--tx);border:1px solid var(--bd)}.btn.o:hover{border-color:var(--ol)}
 .btn.sm{padding:6px 12px;font-size:13px}
 input{background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;width:100%}
 input.err{border-color:#a4452c}.msg{color:#a4452c;font-size:13px;min-height:18px}
@@ -22,7 +22,7 @@ nav.top .in{max-width:1180px;margin:auto;padding:12px 20px;display:flex;align-it
 .nl{background:none;border:0;padding:6px 2px;color:var(--t2);border-bottom:2px solid transparent}
 .nl.on{color:var(--tx);border-color:var(--br)}
 .tile{background:var(--tile);border-radius:10px;aspect-ratio:1;display:grid;place-items:center;padding:14%}
-.tile svg{width:100%;height:100%}
+.tile svg,.tile img{width:100%;height:100%;object-fit:contain}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(5,1fr)}
 .it{position:relative;overflow:hidden;padding:10px}.it b{display:block;margin-top:8px;font-weight:500}
 .it small{color:var(--t2);display:flex;align-items:center;gap:6px}
@@ -34,13 +34,13 @@ nav.top .in{max-width:1180px;margin:auto;padding:12px 20px;display:flex;align-it
 .hero{background:var(--tile);padding:48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
 .hero .fl{display:flex;gap:18px;flex-wrap:wrap}.hero .fl svg{width:120px;transform:rotate(var(--r))}
 .fm{display:grid;place-content:center;padding:40px}.fm form{width:min(380px,100%);display:grid;gap:12px}
-.cv{display:grid;grid-template-columns:260px 1fr;gap:20px}
+.cv{display:grid;grid-template-columns:260px 1fr;gap:20px;align-items:start}
 .lib{padding:12px;max-height:640px;overflow:auto}.lib .grid{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .lib .tile{cursor:grab;padding:12%}
-.stage{position:relative;aspect-ratio:1;max-height:640px;width:100%;background:var(--tile) repeating-linear-gradient(0deg,transparent 0 31px,#e8e2da60 31px 32px);border-radius:12px;overflow:hidden;touch-action:none}
-.ci{position:absolute;cursor:move;line-height:0}.ci.sel{outline:1.5px dashed var(--br)}.ci svg{width:100%;pointer-events:none}
+.stage{position:relative;aspect-ratio:1;max-height:640px;width:100%;background-color:var(--tile);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 280'%3E%3Cg fill='none' stroke='%23D6CFC4' stroke-width='2'%3E%3Ccircle cx='100' cy='34' r='16'/%3E%3Cpath d='M92 50v12l-26 12-10 48 14 4 8-36v136h18v-74h8v74h18V90l8 36 14-4-10-48-26-12V50'/%3E%3C/g%3E%3C/svg%3E"),repeating-linear-gradient(0deg,transparent 0 31px,#e8e2da60 31px 32px);background-repeat:no-repeat,repeat;background-position:center,0 0;background-size:56% auto,100% 100%;border-radius:12px;overflow:hidden;touch-action:none}
+.ci{position:absolute;cursor:move;line-height:0;user-select:none;touch-action:none}.ci.sel{outline:1.5px dashed var(--br)}.ci svg,.ci img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 .thumb{position:relative;aspect-ratio:1;background:var(--tile);border-radius:10px;overflow:hidden}
-.thumb .ci{cursor:default}
+.thumb .ci{cursor:default;pointer-events:none}
 .dlg{position:fixed;inset:0;background:#2b2a2866;display:grid;place-items:center;z-index:20;padding:16px}
 .dlg .card{padding:24px;width:min(560px,100%);display:grid;gap:12px;max-height:92vh;overflow:auto}
 .pg{height:8px;background:var(--bd);border-radius:9px;overflow:hidden}.pg i{display:block;height:100%;background:var(--ol);width:0;transition:width .2s}

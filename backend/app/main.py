@@ -1,4 +1,5 @@
 import os
+from cloudinary.utils import cloudinary_url
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, HTTPException, Depends, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -99,13 +100,27 @@ async def create_item(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    # 1. Upload dulu
     upload_result = cloudinary.uploader.upload(photo.file, folder="virtual-closet")
 
+    # 2. Baru buat URL tanpa background
+    photo_url, _ = cloudinary_url(
+        upload_result["public_id"],
+        version=upload_result["version"],
+        transformation=[
+            {"effect": "background_removal"},
+            {"width": 800, "crop": "limit"},  # perkecil ukuran
+        ],
+        format="png",
+        secure=True,
+    )
+
+    # 3. Simpan ke database
     new_item = Item(
         user_id=current_user.id,
         name=name,
         category=category,
-        photo_url=upload_result["secure_url"]
+        photo_url=photo_url
     )
     db.add(new_item)
     await db.commit()

@@ -20,9 +20,22 @@ app = FastAPI(
     version="1.0.0",
 )
 
+allowed_origins = [
+    "https://farahnoidd.my.id",
+    "https://farahnoidd.my.id",
+    "https://vercel.app",
+    "http://localhost:5500",
+    "http://127.0.0.1:5500",
+]
+
+env_frontend_url = os.getenv("FRONTEND_URL")
+if env_frontend_url and env_frontend_url not in allowed_origins:
+    allowed_origins.append(env_frontend_url)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("FRONTEND_URL", "http://localhost:5500")],
+    allow_origins=allowed_origins,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -4,3 +4,6 @@ pyjwt
 python-dotenv
 pwdlib[argon2]
 email-validator
+rembg[cpu]
+pillow
+python-multipart

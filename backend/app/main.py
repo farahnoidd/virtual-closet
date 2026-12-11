@@ -109,7 +109,8 @@ async def create_item(
         version=upload_result["version"],
         transformation=[
             {"effect": "background_removal"},
-            {"width": 800, "crop": "limit"},  # perkecil ukuran
+            {"effect": "trim"},
+            {"width": 800, "height": 800, "crop": "pad"},
         ],
         format="png",
         secure=True,

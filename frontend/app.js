@@ -156,7 +156,10 @@ async function apiFetch(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.detail || `Permintaan gagal (${res.status})`);
+    const detailMsg = Array.isArray(data.detail)
+      ? data.detail.map(err => `${err.loc?.[err.loc.length - 1] || 'Input'}: ${err.msg}`).join(', ')
+      : (typeof data.detail === 'string' ? data.detail : `Permintaan gagal (${res.status})`);
+    throw new Error(detailMsg);
   }
   return data;
 }

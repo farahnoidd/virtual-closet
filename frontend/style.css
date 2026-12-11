@@ -52,3 +52,5 @@ nav.bot{display:none}
 @media(max-width:640px){.grid{grid-template-columns:repeat(2,1fr)}nav.top .nl{display:none}nav.bot{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--sf);border-top:1px solid var(--bd);z-index:6}nav.bot .nl{flex:1;padding:12px 2px;font-size:12px}h1{font-size:32px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 nav.bot { position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999 !important; }
+.tile{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.tile img{min-width:0;min-height:0}

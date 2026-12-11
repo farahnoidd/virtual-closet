@@ -1,4 +1,4 @@
-const API_BASE = localStorage.getItem('vc_api') || (['localhost','127.0.0.1'].includes(location.hostname) ? 'http://127.0.0.1:8000' : 'https://virtual-closet-tawny.vercel.app');
+﻿const API_BASE = localStorage.getItem('vc_api') || (['localhost','127.0.0.1'].includes(location.hostname) ? 'http://127.0.0.1:8000' : 'https://virtual-closet-tawny.vercel.app');
 const $ = s => document.querySelector(s);
 const CATS = ['Atasan', 'Bawahan', 'Alas Kaki', 'Tas', 'Aksesoris'];
 const COL = [
@@ -277,12 +277,12 @@ async function auth(e) {
     if (mode == 'register') {
       await apiFetch('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email, name: nama, password })
       });
     }
     const loginRes = await apiFetch('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, name: nama, password })
     });
     localStorage.setItem('vc_token', loginRes.access_token);
     userProfile = { email, nama };

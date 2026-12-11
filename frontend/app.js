@@ -1,4 +1,4 @@
-const API_BASE = localStorage.getItem('vc_api') || 'http://127.0.0.1:8000';
+const API_BASE = localStorage.getItem('vc_api') || (['localhost','127.0.0.1'].includes(location.hostname) ? 'http://127.0.0.1:8000' : 'https://virtual-closet-tawny.vercel.app');
 const $ = s => document.querySelector(s);
 const CATS = ['Atasan', 'Bawahan', 'Alas Kaki', 'Tas', 'Aksesoris'];
 const COL = [

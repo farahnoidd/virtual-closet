@@ -496,6 +496,20 @@ function pick(f) {
   r.readAsDataURL(f);
 }
 
+function proc() {
+  fl.s = 2;
+  fl.err = '';
+  stepH();
+  let p = 0;
+  const t = setInterval(() => {
+    p += 15;
+    const b = $('#pb');
+    if (!b) return clearInterval(t);
+    b.style.width = Math.min(p, 100) + '%';
+    if (p >= 100) { clearInterval(t); fl.s = 3; stepH(); }
+  }, 160);
+}
+
 async function fin() {
   const n = $('#fn').value.trim();
   if (!n) {
@@ -534,7 +548,7 @@ function normalizeItemRecord(raw, idx) {
     n: raw.n || raw.name || `Item ${idx + 1}`,
     c: cat,
     k: colIdx,
-    img: raw.img || raw.image_url || raw.image || ''
+        img: raw.img || raw.photo_url || raw.image_url || raw.image || ''
   };
 }
 

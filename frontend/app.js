@@ -510,19 +510,32 @@ function proc() {
   }, 160);
 }
 
-function fin() {
+async function fin() {
   const n = $('#fn').value.trim();
   if (!n) {
     fl.n = '';
     fl.err = 'Nama item wajib diisi.';
     return stepH();
   }
-  const imgData = fl.src && fl.src !== 'demo' ? fl.src : '';
-  items.unshift({ id: Date.now(), n, c: fl.c, k: fl.k, img: imgData });
+  let id = Date.now();
+  let img = '';
+  if (fl.file) {
+    const form = new FormData();
+    form.append('photo', fl.file);
+    try {
+      const res = await apiFetch(`/items?name=${encodeURIComponent(n)}&category=${encodeURIComponent(fl.c)}`, { method: 'POST', body: form });
+      id = res.id;
+      img = res.photo_url;
+    } catch (e) {
+      fl.n = n;
+      fl.err = e.message;
+      return stepH();
+    }
+  }
+  items.unshift({ id, n, c: fl.c, k: fl.k, img });
   save();
   goT('lemari', 'Item tersimpan di lemari');
 }
-
 let lc = 'Atasan';
 let cvUndo = [];
 let cvRedo = [];
@@ -535,7 +548,7 @@ function normalizeItemRecord(raw, idx) {
     n: raw.n || raw.name || `Item ${idx + 1}`,
     c: cat,
     k: colIdx,
-    img: raw.img || raw.image_url || raw.image || ''
+        img: raw.img || raw.photo_url || raw.image_url || raw.image || ''
   };
 }
 

@@ -4,10 +4,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, HTTPException, Depends, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 import cloudinary.uploader
 
 from app.database import get_db
-from app.models import User, Item, Outfit
+from app.models import User, Item, Outfit, OutfitItem
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
 from app.schemas import (
     UserCreate, UserLogin, UserPublic, Token,
@@ -161,36 +162,63 @@ async def delete_item(item_id: int, current_user: User = Depends(get_current_use
 
 # OUTFITS
 
+async def _load_outfit(db: AsyncSession, outfit_id: int, user_id: int) -> Outfit | None:
+    result = await db.execute(
+        select(Outfit)
+        .where(Outfit.id == outfit_id, Outfit.user_id == user_id)
+        .options(selectinload(Outfit.items).selectinload(OutfitItem.item))
+        .execution_options(populate_existing=True)
+    )
+    return result.scalar_one_or_none()
+
+
 @app.post("/outfits", response_model=OutfitPublic, status_code=status.HTTP_201_CREATED, tags=["Outfits"])
 async def create_outfit(
     outfit: OutfitCreate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(select(Item).where(Item.id.in_(outfit.item_ids), Item.user_id == current_user.id))
+    item_ids = {entry.item_id for entry in outfit.items}
+    result = await db.execute(select(Item).where(Item.id.in_(item_ids), Item.user_id == current_user.id))
     items = list(result.scalars().all())
 
-    if len(items) != len(outfit.item_ids):
+    if len(items) != len(item_ids):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Beberapa item tidak ditemukan")
 
-    new_outfit = Outfit(user_id=current_user.id, name=outfit.name, items=items)
+    new_outfit = Outfit(
+        user_id=current_user.id,
+        name=outfit.name,
+        items=[
+            OutfitItem(
+                item_id=entry.item_id,
+                pos_x=entry.pos_x,
+                pos_y=entry.pos_y,
+                scale=entry.scale,
+                flipped=entry.flipped,
+                layer=entry.layer,
+            )
+            for entry in outfit.items
+        ],
+    )
     db.add(new_outfit)
     await db.commit()
-    await db.refresh(new_outfit)
 
-    return new_outfit
+    return await _load_outfit(db, new_outfit.id, current_user.id)
 
 
 @app.get("/outfits", response_model=list[OutfitPublic], tags=["Outfits"])
 async def get_outfits(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Outfit).where(Outfit.user_id == current_user.id))
+    result = await db.execute(
+        select(Outfit)
+        .where(Outfit.user_id == current_user.id)
+        .options(selectinload(Outfit.items).selectinload(OutfitItem.item))
+    )
     return result.scalars().all()
 
 
 @app.get("/outfits/{outfit_id}", response_model=OutfitPublic, tags=["Outfits"])
 async def get_outfit(outfit_id: int, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Outfit).where(Outfit.id == outfit_id, Outfit.user_id == current_user.id))
-    outfit = result.scalar_one_or_none()
+    outfit = await _load_outfit(db, outfit_id, current_user.id)
 
     if not outfit:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Outfit tidak ditemukan")

@@ -36,13 +36,32 @@ class ItemPublic(BaseModel):
     user_id: int
 
 
+class OutfitItemCreate(BaseModel):
+    item_id: int
+    pos_x: float
+    pos_y: float
+    scale: float = 1.0
+    flipped: bool = False
+    layer: int = 0
+
+
 class OutfitCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
-    item_ids: list[int]
+    items: list[OutfitItemCreate]
+
+
+class OutfitItemPublic(BaseModel):
+    id: int
+    item: ItemPublic
+    pos_x: float
+    pos_y: float
+    scale: float
+    flipped: bool
+    layer: int
 
 
 class OutfitPublic(BaseModel):
     id: int
     name: str
     user_id: int
-    items: list[ItemPublic]
+    items: list[OutfitItemPublic]

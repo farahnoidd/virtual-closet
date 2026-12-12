@@ -771,12 +771,11 @@ async function saveO() {
           name: n,
           items: layoutData.map((item, idx) => ({
             item_id: item.id,
-            x: item.x,
-            y: item.y,
+            pos_x: item.x,
+            pos_y: item.y,
             scale: item.w / 38,
-            rotation: item.r || 0,
-            flip: Boolean(item.f),
-            z_index: idx + 1
+            flipped: Boolean(item.f),
+            layer: idx
           }))
         })
       });
@@ -841,3 +840,4 @@ if (checkAuthGuard()) {
   }
   if (scr == 'tambah') addFlow();
 }
+
